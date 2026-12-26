@@ -1,0 +1,7 @@
+{
+  "schemaVersion": 1, "id": "qqvisuals", "version": "1.0.0", "name": "qqvisuals",
+  "description": "Visual effects and HUD", "environment": "client",
+  "entrypoints": { "client": ["qq.visuals.QQ"] },
+  "mixins": ["qqvisuals.mixins.json"],
+  "depends": { "fabricloader": ">=0.18.1", "minecraft": "1.21.11", "fabric-api": "*" }
+}
