@@ -15,7 +15,7 @@ import qq.visuals.QQ;
 public class GameRendererMixin {
     @Inject(method = "getFov", at = @At("RETURN"), cancellable = true)
     private void qq$zoom(Camera camera, float delta, boolean changing, CallbackInfoReturnable<Float> cir) {
-        if (changing && Feature.ZOOM.on && QQ.zoom.isPressed()) cir.setReturnValue(cir.getReturnValueF() / 4f);
+        if (changing && Feature.ZOOM.on && QQ.zoom.isPressed()) cir.setReturnValue(cir.getReturnValueF() / Feature.ZOOM.get(0));
     }
 
     @Inject(method = "tiltViewWhenHurt", at = @At("HEAD"), cancellable = true)

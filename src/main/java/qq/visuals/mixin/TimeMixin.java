@@ -11,6 +11,6 @@ import qq.visuals.Feature;
 public class TimeMixin {
     @Inject(method = "getTimeOfDay", at = @At("HEAD"), cancellable = true)
     private void qq$time(CallbackInfoReturnable<Long> cir) {
-        if (Feature.TIME.on) cir.setReturnValue(12800L);
+        if (Feature.TIME.on) cir.setReturnValue(new long[]{12800L, 18000L, 6000L, 23200L}[(int) Feature.TIME.get(0)]);
     }
 }

@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 1, "id": "qqvisuals", "version": "1.0.0", "name": "qqvisuals",
+  "schemaVersion": 1, "id": "qqvisuals", "version": "1.1.0", "name": "qqvisuals",
   "description": "Visual effects and HUD", "environment": "client",
   "entrypoints": { "client": ["qq.visuals.QQ"] },
   "mixins": ["qqvisuals.mixins.json"],

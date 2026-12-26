@@ -24,10 +24,14 @@ public class Effects {
         w.addParticleClient(new DustParticleEffect(Config.rgb(), size), x, y, z, 0, 0, 0);
     }
 
+    private static void steady(World w, double x, double y, double z, float size) {
+        w.addParticleClient(new DustParticleEffect(Config.rgb(), size), true, true, x, y, z, 0, 0, 0);
+    }
+
     private static void ring(World w, double x, double y, double z, double r, int n, float size) {
         for (int i = 0; i < n; i++) {
             double a = Math.PI * 2 * i / n;
-            dust(w, x + Math.cos(a) * r, y, z + Math.sin(a) * r, size);
+            steady(w, x + Math.cos(a) * r, y, z + Math.sin(a) * r, size);
         }
     }
 
@@ -35,10 +39,22 @@ public class Effects {
         if (!(e instanceof LivingEntity living)) return;
         target = living;
         targetTime = 100;
-        if (Feature.HIT_SOUND.on) player.playSound(SoundEvents.ENTITY_EXPERIENCE_ORB_PICKUP, 0.6f, 1.6f);
+        if (Feature.HIT_SOUND.on) playHit(player);
         if (Feature.HIT_PARTICLES.on)
-            for (int i = 0; i < 20; i++)
+            for (int i = 0; i < Feature.HIT_PARTICLES.get(0); i++)
                 dust(e.getEntityWorld(), e.getParticleX(1), e.getRandomBodyY(), e.getParticleZ(1), 1f);
+    }
+
+    public static void playHit(PlayerEntity player) {
+        Feature f = Feature.HIT_SOUND;
+        var sound = switch ((int) f.get(0)) {
+            case 1 -> SoundEvents.ENTITY_ARROW_HIT_PLAYER;
+            case 2 -> SoundEvents.BLOCK_NOTE_BLOCK_PLING.value();
+            case 3 -> SoundEvents.BLOCK_NOTE_BLOCK_BELL.value();
+            case 4 -> SoundEvents.BLOCK_AMETHYST_BLOCK_HIT;
+            default -> SoundEvents.ENTITY_EXPERIENCE_ORB_PICKUP;
+        };
+        player.playSound(sound, f.get(1), f.get(2));
     }
 
     public static void tick(MinecraftClient mc) {
@@ -61,28 +77,42 @@ public class Effects {
         wasGround = p.isOnGround();
         circles.removeIf(c -> {
             c[3]++;
-            ring(w, c[0], c[1], c[2], c[3] * 0.18, 30, 0.6f);
+            ring(w, c[0], c[1], c[2], c[3] * Feature.JUMP_CIRCLES.get(0) / 9, 36, 0.6f);
             return c[3] > 9;
         });
 
         boolean third = !mc.options.getPerspective().isFirstPerson();
         double x = p.getX(), y = p.getY(), z = p.getZ(), top = y + p.getHeight();
-        if (Feature.TRAILS.on && p.squaredDistanceTo(p.lastX, p.lastY, p.lastZ) > 0.01) dust(w, x, y + 0.2, z, 1f);
-        if (third && Feature.CHINA_HAT.on && age % 3 == 0)
-            for (int i = 0; i < 4; i++) ring(w, x, top + 0.3 - i * 0.1, z, 0.05 + i * 0.2, 4 + i * 6, 0.35f);
-        if (third && Feature.NIMBUS.on && age % 3 == 0) ring(w, x, top + 0.45, z, 0.35, 16, 0.4f);
+        if (Feature.TRAILS.on && p.squaredDistanceTo(p.lastX, p.lastY, p.lastZ) > 0.01) dust(w, x, y + 0.2, z, Feature.TRAILS.get(0));
+        if (third && Feature.CHINA_HAT.on) {
+            Feature f = Feature.CHINA_HAT;
+            for (int i = 0; i < 5; i++)
+                ring(w, x, top + f.get(1) * (1 - i / 4.0) + 0.05, z, f.get(0) * (i + 0.2) / 4.2, 6 + i * 8, 0.6f);
+        }
+        if (third && Feature.NIMBUS.on) ring(w, x, top + Feature.NIMBUS.get(1), z, Feature.NIMBUS.get(0), 28, 0.6f);
 
         if (Feature.TARGET_ESP.on && target != null && p.canSee(target)) {
-            double a = age * 0.35, r = target.getWidth() * 0.8;
+            double a = age * 0.35 * Feature.TARGET_ESP.get(0), r = target.getWidth() * 0.8;
             double ty = target.getY() + (Math.sin(age * 0.15) + 1) / 2 * target.getHeight();
             for (int i = 0; i < 3; i++) {
                 double b = a + i * Math.PI * 2 / 3;
                 dust(w, target.getX() + Math.cos(b) * r, ty, target.getZ() + Math.sin(b) * r, 0.7f);
             }
         }
-        if (Feature.WORLD_PARTICLES.on && age % 2 == 0)
-            w.addParticleClient(ParticleTypes.END_ROD, x + random.nextDouble() * 24 - 12, y + random.nextDouble() * 8,
-                    z + random.nextDouble() * 24 - 12, 0, -0.02, 0);
+        if (Feature.WORLD_PARTICLES.on) {
+            Feature f = Feature.WORLD_PARTICLES;
+            var type = switch ((int) f.get(0)) {
+                case 1 -> ParticleTypes.SNOWFLAKE;
+                case 2 -> ParticleTypes.SOUL_FIRE_FLAME;
+                case 3 -> ParticleTypes.CHERRY_LEAVES;
+                case 4 -> ParticleTypes.FIREFLY;
+                default -> ParticleTypes.END_ROD;
+            };
+            double r = f.get(2);
+            for (int i = 0; i < f.get(1); i++)
+                w.addParticleClient(type, x + (random.nextDouble() * 2 - 1) * r, y + random.nextDouble() * 8,
+                        z + (random.nextDouble() * 2 - 1) * r, 0, -0.02, 0);
+        }
 
         if (Feature.FULLBRIGHT.on) {
             var cur = p.getStatusEffect(StatusEffects.NIGHT_VISION);

@@ -14,6 +14,11 @@ import java.time.format.DateTimeFormatter;
 
 public class Hud {
     private static int y;
+    public static boolean editing;
+
+    private static void at(Feature f, int x, int y, int w, int h) {
+        f.bx = x + f.dx; f.by = y + f.dy; f.bw = w; f.bh = h;
+    }
 
     private static boolean on(Feature f) { return f.on; }
 
@@ -24,7 +29,10 @@ public class Hud {
     }
 
     private static void line(DrawContext c, Feature f, String s) {
-        if (on(f)) { box(c, 4, y, s, 0xFFFFFF); y += 13; }
+        if (!on(f)) return;
+        at(f, 4, y, MinecraftClient.getInstance().textRenderer.getWidth(s) + 6, 12);
+        box(c, f.bx, f.by, s, 0xFFFFFF);
+        y += 13;
     }
 
     public static void render(DrawContext c) {
@@ -33,7 +41,12 @@ public class Hud {
         if (p == null || mc.options.hudHidden) return;
         int w = c.getScaledWindowWidth(), h = c.getScaledWindowHeight(), col = Config.rgb();
         y = 4;
-        if (on(Feature.WATERMARK)) { box(c, 4, y, "qqvisuals", col); y += 13; }
+        for (Feature f : Feature.values()) f.bw = 0;
+        if (on(Feature.WATERMARK)) {
+            at(Feature.WATERMARK, 4, y, mc.textRenderer.getWidth("qqvisuals") + 6, 12);
+            box(c, Feature.WATERMARK.bx, Feature.WATERMARK.by, "qqvisuals", col);
+            y += 13;
+        }
         line(c, Feature.FPS, "FPS: " + mc.getCurrentFps());
         PlayerListEntry e = mc.getNetworkHandler() == null ? null : mc.getNetworkHandler().getPlayerListEntry(p.getUuid());
         line(c, Feature.PING, "Пинг: " + (e == null ? 0 : e.getLatency()) + " мс");
@@ -45,45 +58,53 @@ public class Hud {
         line(c, Feature.TOTEMS, "Тотемы: " + p.getInventory().count(Items.TOTEM_OF_UNDYING));
 
         if (on(Feature.LIST)) {
+            Feature l = Feature.LIST;
             int ly = 4;
             for (Feature f : Feature.values()) {
                 if (!f.on) continue;
                 if (ly > h / 2) break;
-                box(c, w - mc.textRenderer.getWidth(f.title) - 10, ly, f.title, col);
+                box(c, w - mc.textRenderer.getWidth(f.title) - 10 + l.dx, ly + l.dy, f.title, col);
                 ly += 12;
             }
+            at(l, w - 100, 4, 96, ly - 4);
         }
         if (on(Feature.EFFECTS)) {
+            Feature f = Feature.EFFECTS;
             int ey = h / 2 + 10;
             for (StatusEffectInstance s : p.getStatusEffects()) {
                 int sec = s.getDuration() / 20;
                 String t = s.getEffectType().value().getName().getString() + " " + (s.getAmplifier() + 1)
                         + (s.isInfinite() ? "" : String.format(" %d:%02d", sec / 60, sec % 60));
-                box(c, w - mc.textRenderer.getWidth(t) - 10, ey, t, 0xFFFFFF);
+                box(c, w - mc.textRenderer.getWidth(t) - 10 + f.dx, ey + f.dy, t, 0xFFFFFF);
                 ey += 13;
             }
+            if (editing && ey == h / 2 + 10) box(c, w - 60 + f.dx, ey + f.dy, "Эффекты", col);
+            at(f, w - 100, h / 2 + 10, 96, Math.max(12, ey - h / 2 - 10));
         }
         if (on(Feature.KEYS)) {
             var o = mc.options;
-            int by = h - 70;
-            key(c, o.forwardKey, "W", 26, by, 20);
-            key(c, o.leftKey, "A", 4, by + 22, 20);
-            key(c, o.backKey, "S", 26, by + 22, 20);
-            key(c, o.rightKey, "D", 48, by + 22, 20);
-            key(c, o.jumpKey, "___", 4, by + 44, 64);
+            at(Feature.KEYS, 4, h - 70, 64, 64);
+            int x = Feature.KEYS.bx, by = Feature.KEYS.by;
+            key(c, o.forwardKey, "W", x + 22, by, 20);
+            key(c, o.leftKey, "A", x, by + 22, 20);
+            key(c, o.backKey, "S", x + 22, by + 22, 20);
+            key(c, o.rightKey, "D", x + 44, by + 22, 20);
+            key(c, o.jumpKey, "___", x, by + 44, 64);
         }
         if (on(Feature.ARMOR)) {
-            int x = w / 2 + 95;
+            at(Feature.ARMOR, w / 2 + 95, h - 20, 72, 18);
+            int x = Feature.ARMOR.bx, ay = Feature.ARMOR.by;
             for (EquipmentSlot s : new EquipmentSlot[]{EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET}) {
                 ItemStack item = p.getEquippedStack(s);
-                c.drawItem(item, x, h - 20);
-                c.drawStackOverlay(mc.textRenderer, item, x, h - 20);
+                c.drawItem(item, x, ay);
+                c.drawStackOverlay(mc.textRenderer, item, x, ay);
                 x += 18;
             }
         }
-        if (on(Feature.TARGET_HUD) && Effects.target != null) {
-            LivingEntity t = Effects.target;
-            int x = w / 2 + 20, ty = h / 2 + 20;
+        LivingEntity t = Effects.target != null ? Effects.target : editing ? p : null;
+        if (on(Feature.TARGET_HUD) && t != null) {
+            at(Feature.TARGET_HUD, w / 2 + 20, h / 2 + 20, 120, 34);
+            int x = Feature.TARGET_HUD.bx, ty = Feature.TARGET_HUD.by;
             c.fill(x, ty, x + 120, ty + 34, 0xA0000000);
             c.drawTextWithShadow(mc.textRenderer, t.getName(), x + 5, ty + 4, 0xFFFFFFFF);
             c.drawTextWithShadow(mc.textRenderer, String.format("HP %.1f", t.getHealth()), x + 5, ty + 15, 0xFFFFFFFF);
@@ -91,10 +112,11 @@ public class Hud {
         }
         if (on(Feature.CROSSHAIR) && mc.options.getPerspective().isFirstPerson()) {
             int x = w / 2, cy = h / 2, k = 0xFF000000 | col;
-            c.fill(x - 6, cy, x - 2, cy + 1, k);
-            c.fill(x + 3, cy, x + 7, cy + 1, k);
-            c.fill(x, cy - 6, x + 1, cy - 2, k);
-            c.fill(x, cy + 3, x + 1, cy + 7, k);
+            int len = (int) Feature.CROSSHAIR.get(0), gap = (int) Feature.CROSSHAIR.get(1);
+            c.fill(x - gap - len, cy, x - gap, cy + 1, k);
+            c.fill(x + 1 + gap, cy, x + 1 + gap + len, cy + 1, k);
+            c.fill(x, cy - gap - len, x + 1, cy - gap, k);
+            c.fill(x, cy + 1 + gap, x + 1, cy + 1 + gap + len, k);
         }
     }
 
